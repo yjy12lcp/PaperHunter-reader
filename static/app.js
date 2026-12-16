@@ -118,6 +118,13 @@ async function api(path, payload) {
   let result;
   try {
     result = await response.json();
+    if (staticReader && result.articleArchive) {
+      const bytes = Uint8Array.from(atob(result.articleArchive), c => c.charCodeAt(0));
+      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+      const archive = await new Response(stream).json();
+      for (const [index, article] of archive) result.articles.splice(index, 0, article);
+      delete result.articleArchive;
+    }
   } catch {
     throw new Error(staticReader ? "未能读取已发布的资料，请稍后重试。" : "服务返回了无法读取的内容，请检查本地服务。");
   }
