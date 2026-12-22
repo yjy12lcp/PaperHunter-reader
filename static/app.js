@@ -119,6 +119,15 @@ async function api(path, payload) {
   try {
     result = await response.json();
     if (staticReader && result.articleArchive) {
+      if (Array.isArray(result.articleArchive)) {
+        const parts = await Promise.all(result.articleArchive.map(async file => {
+          if (!/^data[/]archive-[a-f0-9]{16}[.]json$/.test(file)) throw Error("archive");
+          const part = await fetch("./"+file);
+          if (!part.ok) throw Error("archive");
+          return part.json();
+        }));
+        result.articleArchive = parts.join("");
+      }
       const bytes = Uint8Array.from(atob(result.articleArchive), c => c.charCodeAt(0));
       const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
       const archive = await new Response(stream).json();
